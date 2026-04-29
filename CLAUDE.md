@@ -20,6 +20,9 @@ npm run lint         # Run ESLint on all files
 
 # Preview
 npm run preview      # Preview the production build locally
+
+# Download map tiles
+bun run src/scripts/download-map.ts
 ```
 
 Note: This project uses Bun as the package manager (bun.lock present), but npm commands work as well.
