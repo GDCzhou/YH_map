@@ -1,64 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
-
-// 瓦片层级配置：level -> { folder, 文件名中的坐标起始值 }
-const LEVEL_CONFIG = {
-  1: { folder: '9', fileCoord: 254 },
-  2: { folder: '10', fileCoord: 508 },
-  3: { folder: '11', fileCoord: 1016 },
-  4: { folder: '12', fileCoord: 2032 },
-  5: { folder: '13', fileCoord: 4064 },
-}
+import { LandmarkMenu } from './LandmarkMenu'
 
 const TILE_SIZE = 256
 
 export function LeafletMap() {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
-  const overlaysRef = useRef<L.ImageOverlay[]>([])
+  const tileLayerRef = useRef<L.TileLayer | null>(null)
   const [currentLevel, setCurrentLevel] = useState(1)
-
-  // 加载指定层级的瓦片
-  function loadLevelTiles(map: L.Map, level: number) {
-    // 1. 获取该层级的配置（文件夹名、起始坐标）
-    const config = LEVEL_CONFIG[level as keyof typeof LEVEL_CONFIG]
-    if (!config) return
-
-    const { folder, fileCoord } = config
-    // 2. 计算该层级的瓦片数量
-    //    level 1: 2^1 = 2 (2x2=4张), level 2: 2^2 = 4 (4x4=16张), 以此类推
-    const tilesPerAxis = Math.pow(2, level)
-    // 3. 计算该层级的像素尺寸
-    const levelSize = tilesPerAxis * TILE_SIZE
-
-    // 4. 清除旧瓦片
-    overlaysRef.current.forEach(overlay => overlay.remove())
-    overlaysRef.current = []
-
-    // 5. 加载所有瓦片
-    for (let row = 0; row < tilesPerAxis; row++) {
-      for (let col = 0; col < tilesPerAxis; col++) {
-        // 文件名坐标 = 起始坐标 + 当前索引
-        const x = fileCoord + col
-        const y = fileCoord + row
-        const url = `/tiles/${folder}/${x}_${y}.webp`
-
-        // 计算瓦片在地图上的像素区域（原点左上角）
-        // Leaflet CRS.Simple 的 [lat, lng] 对应 [y, x]，所以顺序是 [row, col]
-        const southWest: L.LatLngExpression = [row * TILE_SIZE, col * TILE_SIZE]
-        const northEast: L.LatLngExpression = [(row + 1) * TILE_SIZE, (col + 1) * TILE_SIZE]
-
-        const overlay = L.imageOverlay(url, L.latLngBounds(southWest, northEast))
-        overlay.addTo(map)
-        overlaysRef.current.push(overlay)
-      }
-    }
-
-    // 6. 更新 maxBounds 为当前层级的尺寸（禁用以允许自由拖动）
-    // map.setMaxBounds(L.latLngBounds([0, 0], [levelSize, levelSize]))
-
-    setCurrentLevel(level)
-  }
+  const [mapReady, setMapReady] = useState(false)
 
   // 根据 Leaflet 缩放值确定应该显示的层级
   // zoom 0→level1, 1→level2, 2→level3, 3→level4, 4→level5
@@ -74,6 +25,7 @@ export function LeafletMap() {
 
     const map = L.map(containerRef.current, {
       crs: L.CRS.Simple,
+      preferCanvas: true,
       center: [256, 256],  // level 1 的瓦片区域中心 (512/2, 512/2)
       zoom: 0,
       minZoom: 0,
@@ -104,32 +56,41 @@ export function LeafletMap() {
       })
     }
 
-    // 初始加载层级 1（zoom=0 对应 level 1）
-    loadLevelTiles(map, 1)
+    // 创建 tileLayer
+    const tileLayer = L.tileLayer('/tiles/{z}/{x}/{y}.webp', {
+      tileSize: TILE_SIZE,
+      minZoom: 0,
+      maxZoom: 4,
+      bounds: L.latLngBounds([0, 0], [8192, 8192]),
+    }).addTo(map)
 
-    // 缩放结束：检查是否需要切换层级
-    let zoomTimeout: ReturnType<typeof setTimeout>
+    tileLayerRef.current = tileLayer
 
+    // 标记地图已就绪
+    setMapReady(true)
+
+    // 初始设置层级
+    setCurrentLevel(1)
+
+    // 缩放结束：更新层级显示
     map.on('zoomend', () => {
       if (!mapRef.current) return
-
-      clearTimeout(zoomTimeout)
-      zoomTimeout = setTimeout(() => {
-        if (!mapRef.current) return
-
-        const currentZoom = mapRef.current.getZoom()
-        const targetLevel = getLevelForZoom(currentZoom)
-
-        if (targetLevel !== currentLevel) {
-          loadLevelTiles(mapRef.current, targetLevel)
-        }
-      }, 150)
+      const currentZoom = mapRef.current.getZoom()
+      const level = getLevelForZoom(currentZoom)
+      setCurrentLevel(level)
     })
 
     return () => {
       map.remove()
     }
   }, [])
+
+  // 切换层级
+  function zoomToLevel(level: number) {
+    if (!mapRef.current) return
+    const targetZoom = level - 1
+    mapRef.current.setZoom(targetZoom, { animate: true })
+  }
 
   return (
     <div style={{ position: 'relative', height: '100vh', width: '100vw' }}>
@@ -151,6 +112,9 @@ export function LeafletMap() {
         Level: {currentLevel}
       </div>
 
+      {/* 地标菜单 */}
+      {mapReady && <LandmarkMenu map={mapRef.current} />}
+
       {/* 自定义层级切换按钮 */}
       <div style={{
         position: 'absolute',
@@ -165,7 +129,7 @@ export function LeafletMap() {
         boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
       }}>
         <button
-          onClick={() => mapRef.current && loadLevelTiles(mapRef.current, Math.min(currentLevel + 1, 5))}
+          onClick={() => zoomToLevel(Math.min(currentLevel + 1, 5))}
           disabled={currentLevel >= 5}
           style={{
             width: '32px',
@@ -191,7 +155,7 @@ export function LeafletMap() {
           {currentLevel}
         </div>
         <button
-          onClick={() => mapRef.current && loadLevelTiles(mapRef.current, Math.max(currentLevel - 1, 1))}
+          onClick={() => zoomToLevel(Math.max(currentLevel - 1, 1))}
           disabled={currentLevel <= 1}
           style={{
             width: '32px',
