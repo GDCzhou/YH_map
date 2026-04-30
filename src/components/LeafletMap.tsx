@@ -56,7 +56,7 @@ export function LeafletMap() {
       })
     }
 
-    // 创建 tileLayer
+    // 创建 tileLayer - 使用新的 {z}/{x}/{y} 结构
     const tileLayer = L.tileLayer('/tiles/{z}/{x}/{y}.webp', {
       tileSize: TILE_SIZE,
       minZoom: 0,
@@ -68,8 +68,6 @@ export function LeafletMap() {
 
     // 标记地图已就绪
     setMapReady(true)
-
-    // 初始设置层级
     setCurrentLevel(1)
 
     // 缩放结束：更新层级显示
