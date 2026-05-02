@@ -1,51 +1,83 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
-import { LandmarkMenu } from './LandmarkMenu'
+
+// 瓦片层级配置：level -> { folder, 文件名中的坐标起始值 }
+const LEVEL_CONFIG = {
+  0: { folder: '9', fileCoord: 254 },
+  1: { folder: '10', fileCoord: 508 },
+  2: { folder: '11', fileCoord: 1016 },
+  3: { folder: '12', fileCoord: 2032 },
+  4: { folder: '13', fileCoord: 4064 },
+}
 
 const TILE_SIZE = 256
 
 export function LeafletMap() {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
-  const tileLayerRef = useRef<L.TileLayer | null>(null)
-  const [currentLevel, setCurrentLevel] = useState(1)
-  const [mapReady, setMapReady] = useState(false)
+  const overlaysRef = useRef<L.ImageOverlay[]>([])
+  const [currentLevel, setCurrentLevel] = useState(2)
 
-  // 根据 Leaflet 缩放值确定应该显示的层级
-  // zoom 0→level1, 1→level2, 2→level3, 3→level4, 4→level5
-  function getLevelForZoom(zoom: number): number {
-    return Math.max(1, Math.min(5, zoom + 1))
+  // 切换到指定层级（按钮点击时调用）
+  function switchLevel(level: number) {
+    if (!mapRef.current || level < 0 || level > 4) return
+
+    setCurrentLevel(level)
+
+    const config = LEVEL_CONFIG[level as keyof typeof LEVEL_CONFIG]
+    if (!config) return
+
+    const { folder, fileCoord } = config
+    const tilesPerAxis = Math.pow(2, level + 1)
+    const totalSize = tilesPerAxis * TILE_SIZE
+
+    // 清除旧瓦片
+    overlaysRef.current.forEach(overlay => overlay.remove())
+    overlaysRef.current = []
+
+    // 加载该层级所有瓦片
+    for (let row = 0; row < tilesPerAxis; row++) {
+      for (let col = 0; col < tilesPerAxis; col++) {
+        const x = fileCoord + col
+        const y = fileCoord + row
+        const url = `/tiles/${folder}/${x}_${y}.webp`
+
+        const southWest: L.LatLngExpression = [row * TILE_SIZE, col * TILE_SIZE]
+        const northEast: L.LatLngExpression = [(row + 1) * TILE_SIZE, (col + 1) * TILE_SIZE]
+
+        const overlay = L.imageOverlay(url, L.latLngBounds(southWest, northEast))
+        overlay.addTo(mapRef.current)
+        overlaysRef.current.push(overlay)
+      }
+    }
+
+    // 调整视图显示整个层级
+    mapRef.current.setView([totalSize / 2, totalSize / 2], 0)
   }
 
   useEffect(() => {
     if (!containerRef.current) return
 
     // 修改 CRS.Simple 的 transformation，让坐标原点在左上角
-    ; (L.CRS.Simple as L.CRS & { transformation: L.Transformation }).transformation = new L.Transformation(1, 0, 1, 0)
+    ;(L.CRS.Simple as L.CRS & { transformation: L.Transformation }).transformation = new L.Transformation(1, 0, 1, 0)
 
     const map = L.map(containerRef.current, {
       crs: L.CRS.Simple,
-      preferCanvas: true,
-      center: [256, 256],  // level 1 的瓦片区域中心 (512/2, 512/2)
+      center: [0, 0],
       zoom: 0,
       minZoom: 0,
       maxZoom: 4,
-      maxBoundsViscosity: 0.9,
       zoomControl: false,
       dragging: true,
       doubleClickZoom: true,
       scrollWheelZoom: true,
-      wheelPxPerZoomLevel: 80,
-      zoomDelta: 1,
-      zoomSnap: 1,
       boxZoom: false,
       keyboard: false,
-      attributionControl: false,
     })
 
     mapRef.current = map
 
-    // 修复 Leaflet 图标
+    // 修复 Leaflet 图标（如果使用默认图标）
     if (L.Icon && L.Icon.Default) {
       // @ts-expect-error Leaflet 类型问题
       delete L.Icon.Default.prototype._getIconUrl
@@ -56,64 +88,19 @@ export function LeafletMap() {
       })
     }
 
-    // 创建 tileLayer - 使用新的 {z}/{x}/{y} 结构
-    const tileLayer = L.tileLayer('/tiles/{z}/{x}/{y}.webp', {
-      tileSize: TILE_SIZE,
-      minZoom: 0,
-      maxZoom: 4,
-      bounds: L.latLngBounds([0, 0], [8192, 8192]),
-    }).addTo(map)
-
-    tileLayerRef.current = tileLayer
-
-    // 标记地图已就绪
-    setMapReady(true)
-    setCurrentLevel(1)
-
-    // 缩放结束：更新层级显示
-    map.on('zoomend', () => {
-      if (!mapRef.current) return
-      const currentZoom = mapRef.current.getZoom()
-      const level = getLevelForZoom(currentZoom)
-      setCurrentLevel(level)
-    })
+    // 初始加载层级 2
+    switchLevel(2)
 
     return () => {
       map.remove()
     }
   }, [])
 
-  // 切换层级
-  function zoomToLevel(level: number) {
-    if (!mapRef.current) return
-    const targetZoom = level - 1
-    mapRef.current.setZoom(targetZoom, { animate: true })
-  }
-
   return (
     <div style={{ position: 'relative', height: '100vh', width: '100vw' }}>
-      <div ref={containerRef} style={{ height: '100%', width: '100%', backgroundColor: '#000' }} />
+      <div ref={containerRef} style={{ height: '100%', width: '100%', backgroundColor: '#333' }} />
 
-      {/* 当前层级显示 */}
-      <div style={{
-        position: 'absolute',
-        left: '10px',
-        top: '10px',
-        padding: '8px 16px',
-        backgroundColor: 'rgba(255,255,255,0.9)',
-        borderRadius: '4px',
-        fontSize: '14px',
-        fontWeight: 'bold',
-        color: '#333',
-        zIndex: 1000,
-      }}>
-        Level: {currentLevel}
-      </div>
-
-      {/* 地标菜单 */}
-      {mapReady && <LandmarkMenu map={mapRef.current} />}
-
-      {/* 自定义层级切换按钮 */}
+      {/* 自定义层级切换控件 */}
       <div style={{
         position: 'absolute',
         right: '10px',
@@ -127,17 +114,17 @@ export function LeafletMap() {
         boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
       }}>
         <button
-          onClick={() => zoomToLevel(Math.min(currentLevel + 1, 5))}
-          disabled={currentLevel >= 5}
+          onClick={() => switchLevel(Math.min(currentLevel + 1, 4))}
+          disabled={currentLevel >= 4}
           style={{
             width: '32px',
             height: '32px',
             border: 'none',
             borderBottom: '1px solid #ccc',
             background: 'white',
-            cursor: currentLevel >= 5 ? 'not-allowed' : 'pointer',
+            cursor: currentLevel >= 4 ? 'not-allowed' : 'pointer',
             fontSize: '18px',
-            color: currentLevel >= 5 ? '#ccc' : '#333',
+            color: currentLevel >= 4 ? '#ccc' : '#333',
           }}
         >
           +
@@ -153,16 +140,16 @@ export function LeafletMap() {
           {currentLevel}
         </div>
         <button
-          onClick={() => zoomToLevel(Math.max(currentLevel - 1, 1))}
-          disabled={currentLevel <= 1}
+          onClick={() => switchLevel(Math.max(currentLevel - 1, 0))}
+          disabled={currentLevel <= 0}
           style={{
             width: '32px',
             height: '32px',
             border: 'none',
             background: 'white',
-            cursor: currentLevel <= 1 ? 'not-allowed' : 'pointer',
+            cursor: currentLevel <= 0 ? 'not-allowed' : 'pointer',
             fontSize: '18px',
-            color: currentLevel <= 1 ? '#ccc' : '#333',
+            color: currentLevel <= 0 ? '#ccc' : '#333',
           }}
         >
           −
