@@ -119,3 +119,56 @@ export async function fetchLandmarkDetail(landmarkId: number): Promise<LandmarkD
   const data: LandmarkApiResponse = await response.json()
   return data.landmark
 }
+
+// 评论信息
+export interface CommentInfo {
+  id: number
+  authorName: string
+  authorHeadImageUrl: string
+  contentInHtml: string
+  publishTimeCaption: string
+  praisesCount: number
+  ipLocation: string
+  deviceName: string
+  userItems: Array<{ itemName: string; description: string }>
+}
+
+// 获取评论列表响应
+export interface CommentListResponse {
+  code: number
+  totalCommentCount: number
+  listElements: Array<{
+    id: number
+    authorUserId: number
+    authorName: string
+    authorHeadImageUrl: string
+    commentInfo: CommentInfo
+  }>
+}
+
+// 获取地标评论列表
+export async function fetchLandmarkComments(landmarkId: number, pageIndex = 0, pageSize = 20): Promise<CommentListResponse> {
+  const response = await fetch('https://router.gamersky.com/@/gsComment/comment/list/6.0.0/0/PC', {
+    method: 'POST',
+    headers: {
+      'Accept': 'application/json, text/javascript, */*; q=0.01',
+      'Content-Type': 'application/json',
+      'Origin': 'https://www.gamersky.com',
+      'Referer': 'https://www.gamersky.com/',
+    },
+    body: JSON.stringify({
+      pageIndex,
+      pageSize,
+      commentContentType: 'gameMap',
+      commentContentSubType: '1787997',
+      contentId: String(landmarkId),
+      order: 'tuiJian',
+      listName: '评论列表',
+      projectId: 0,
+      turn: 0,
+      exposeTimes: 0,
+    }),
+    credentials: 'include',
+  })
+  return response.json()
+}

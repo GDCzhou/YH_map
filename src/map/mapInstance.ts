@@ -1,7 +1,7 @@
 import mapboxgl from "mapbox-gl";
 import type { GeoJSONSource } from 'mapbox-gl';
 import type { Landmark, LandmarkDetailResponse } from '@/api/landmarks';
-import { getLocalIconPath, fetchLandmarkDetail } from '@/api/landmarks';
+import { getLocalIconPath, fetchLandmarkDetail, fetchLandmarkComments } from '@/api/landmarks';
 
 interface LandmarkProperties {
   id: number;
@@ -242,7 +242,7 @@ class MapInstance {
 
       try {
         const detail = await fetchLandmarkDetail(landmarkId)
-        this.showLandmarkPopup(e.lngLat, detail)
+        this.showLandmarkPopup(e.lngLat, detail, landmarkId)
       } catch (error) {
         console.error('Failed to fetch landmark detail:', error)
       }
@@ -257,14 +257,14 @@ class MapInstance {
     })
   }
 
-  showLandmarkPopup(lngLat: { lng: number; lat: number }, detail: LandmarkDetailResponse) {
+  showLandmarkPopup(lngLat: { lng: number; lat: number }, detail: LandmarkDetailResponse, landmarkId: number) {
     if (!this.map) return
 
     const popupContent = `
       <div style="
         padding: 12px;
         min-width: 200px;
-        max-width: 320px;
+        max-width: 360px;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       ">
         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
@@ -282,9 +282,26 @@ class MapInstance {
           margin-bottom: 8px;
           padding-bottom: 8px;
           border-bottom: 1px solid rgba(255,255,255,0.1);
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
         ">
-          <span>${detail.landmarkCatalogName}</span>
-          ${detail.gameMapRegionName ? `<span> · ${detail.gameMapRegionName}</span>` : ''}
+          <div>
+            <span>${detail.landmarkCatalogName}</span>
+            ${detail.gameMapRegionName ? `<span> · ${detail.gameMapRegionName}</span>` : ''}
+          </div>
+          <button id="show-comments-btn" style="
+            background: rgba(170, 59, 255, 0.2);
+            border: 1px solid rgba(170, 59, 255, 0.4);
+            color: #c084fc;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+          ">评论 (0)</button>
+        </div>
+        <div id="comments-section" style="display: none; margin-top: 8px;">
+          <div style="text-align: center; color: #9ca3af; padding: 20px;">加载中...</div>
         </div>
         ${detail.defaultIntro ? `
         <div style="
@@ -341,10 +358,61 @@ class MapInstance {
       </div>
     `
 
-    new mapboxgl.Popup({ closeButton: true, maxWidth: '320px' })
+    const popup = new mapboxgl.Popup({ closeButton: true, maxWidth: '360px' })
       .setLngLat(lngLat)
       .setHTML(popupContent)
       .addTo(this.map)
+
+    popup.on('open', () => {
+      const btn = document.getElementById('show-comments-btn')
+      const commentsSection = document.getElementById('comments-section')
+      if (!btn || !commentsSection) return
+
+      btn.addEventListener('click', async () => {
+        if (commentsSection.style.display === 'none') {
+          commentsSection.style.display = 'block'
+          // 检查是否已加载
+          if (commentsSection.innerHTML.includes('加载中')) {
+            await this.loadComments(landmarkId, commentsSection, btn)
+          }
+        } else {
+          commentsSection.style.display = 'none'
+        }
+      })
+    })
+  }
+
+  async loadComments(landmarkId: number, container: HTMLElement, btn: HTMLElement) {
+    try {
+      const data = await fetchLandmarkComments(landmarkId)
+      btn.textContent = `评论 (${data.totalCommentCount})`
+
+      if (data.totalCommentCount === 0 || data.listElements.length === 0) {
+        container.innerHTML = '<div style="text-align: center; color: #9ca3af; padding: 20px;">暂无评论</div>'
+        return
+      }
+
+      container.innerHTML = data.listElements.map(comment => `
+        <div style="
+          padding: 10px;
+          border-bottom: 1px solid rgba(255,255,255,0.05);
+        ">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <img src="${comment.authorHeadImageUrl}" style="width: 24px; height: 24px; border-radius: 50%;" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><circle fill=%22%23666%22 cx=%2212%22 cy=%2212%22 r=%2212%22/></svg>'" />
+            <div>
+              <span style="color: #e5e7eb; font-size: 12px;">${comment.authorName}</span>
+              <span style="color: #6b6375; font-size: 10px; margin-left: 6px;">${comment.commentInfo.ipLocation}</span>
+            </div>
+          </div>
+          <div style="color: #d1d5db; font-size: 13px; line-height: 1.5;">${comment.commentInfo.contentInHtml}</div>
+          <div style="color: #6b6375; font-size: 11px; margin-top: 4px;">
+            ${comment.commentInfo.publishTimeCaption} · 👍 ${comment.commentInfo.praisesCount}
+          </div>
+        </div>
+      `).join('')
+    } catch {
+      container.innerHTML = '<div style="text-align: center; color: #ef4444; padding: 20px;">加载评论失败</div>'
+    }
   }
 
   addMarkers() {
