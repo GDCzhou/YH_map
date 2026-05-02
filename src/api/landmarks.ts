@@ -148,7 +148,7 @@ export interface CommentListResponse {
 
 // 获取地标评论列表
 export async function fetchLandmarkComments(landmarkId: number, pageIndex = 0, pageSize = 20): Promise<CommentListResponse> {
-  const response = await fetch('https://router.gamersky.com/@/gsComment/comment/list/6.0.0/0/PC', {
+  const response = await fetch('/api/comment/list/6.0.0/0/PC', {
     method: 'POST',
     headers: {
       'Accept': 'application/json, text/javascript, */*; q=0.01',

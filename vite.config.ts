@@ -9,5 +9,14 @@ export default defineConfig({
     alias: {
       '@': '/src'
     }
+  },
+  server: {
+    proxy: {
+      '/api/comment': {
+        target: 'https://router.gamersky.com/@/gsComment/comment',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/comment/, ''),
+      }
+    }
   }
 })
