@@ -81,6 +81,7 @@ export interface LandmarkDetailResponse {
   landmarkCatalogId: number
   landmarkCatalogName: string
   landmarkCatalogGroupName: string
+  landmarkCatalogIconUrl: string
   fullName: string
   gameMapRegionName: string
   regionType: number
@@ -88,6 +89,7 @@ export interface LandmarkDetailResponse {
   y: number
   z: number
   description: string
+  defaultIntro: string
   reward: string
   isDone: boolean
   isUserLabeledYiWanCheng: boolean

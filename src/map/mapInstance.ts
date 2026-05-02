@@ -267,12 +267,15 @@ class MapInstance {
         max-width: 320px;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       ">
-        <h3 style="
-          margin: 0 0 8px 0;
-          font-size: 16px;
-          font-weight: bold;
-          color: #c084fc;
-        ">${detail.name}</h3>
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+          <img src="${detail.landmarkCatalogIconUrl}" style="width: 24px; height: 24px; border-radius: 4px;" onerror="this.style.display='none'" />
+          <h3 style="
+            margin: 0;
+            font-size: 16px;
+            font-weight: bold;
+            color: #c084fc;
+          ">${detail.name}</h3>
+        </div>
         <div style="
           font-size: 12px;
           color: #9ca3af;
@@ -283,6 +286,19 @@ class MapInstance {
           <span>${detail.landmarkCatalogName}</span>
           ${detail.gameMapRegionName ? `<span> · ${detail.gameMapRegionName}</span>` : ''}
         </div>
+        ${detail.defaultIntro ? `
+        <div style="
+          font-size: 13px;
+          color: #e5e7eb;
+          line-height: 1.5;
+          margin-bottom: 8px;
+          padding: 8px;
+          background: rgba(255,255,255,0.05);
+          border-radius: 4px;
+        ">
+          ${detail.defaultIntro}
+        </div>
+        ` : ''}
         ${detail.description ? `
         <div style="
           font-size: 13px;
