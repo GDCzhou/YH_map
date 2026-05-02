@@ -3,11 +3,17 @@ import landmarkData from '@/data/getLandmarkList.json'
 export interface Landmark {
   id: number
   name: string
+  landmarkCatalogId: number
   landmarkCatalogName: string
   x: number
   y: number
   z: number
   iconUrl: string
+  iconSelectedUrl: string
+  fullName: string
+  regionType: number
+  isPositionChanged: boolean | null
+  isUserLabeledYiWanCheng: boolean
 }
 
 // 获取指定分类的地标数据
@@ -61,4 +67,9 @@ export const CATEGORY_ICONS: { [key: string]: string } = {
   '杂项': '/icons/杂项.png',
   '官方留言': '/icons/杂项.png',
   '留言提醒': '/icons/杂项.png',
+}
+
+// 根据分类名称获取本地图标路径
+export function getLocalIconPath(landmarkCatalogName: string): string {
+  return CATEGORY_ICONS[landmarkCatalogName] || '/icons/杂项.png'
 }

@@ -1,10 +1,12 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import {
   getCategoryCount,
   getAllCategories,
   getGroupedCategories,
+  getLandmarkList,
   CATEGORY_ICONS,
 } from '@/api/landmarks'
+import mapInstance from '@/map/mapInstance'
 
 
 const MENU_WIDTH = 280
@@ -13,9 +15,17 @@ const TOGGLE_SIZE = 28
 
 export function LandmarkMenu() {
   const [isVisible, setIsVisible] = useState(true)
-  const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set())
+  const [selectedCategories, setSelectedCategories] = useState(() => new Set(getAllCategories()))
   const [groupedCategories] = useState(() => getGroupedCategories())
   const [allCategories] = useState(() => getAllCategories())
+
+  // 更新地图标记
+  useEffect(() => {
+    const selected = Array.from(selectedCategories)
+    const landmarks = getLandmarkList(selected)
+    mapInstance.setLandmarks(landmarks)
+    mapInstance.addMarkers()
+  }, [selectedCategories])
 
   const toggleCategory = (category: string) => {
     const newSelected = new Set(selectedCategories)

@@ -20,6 +20,332 @@ function mitt(d) {
     }
   }
 }
+const commStore = defineStore({
+  id: "commStore",
+  state: () => ({
+    mapid: 0,
+    map: null,
+    isShowAddMarkerForm: !1,
+    isAddMarker: !1,
+    modifyLatlng: !1,
+    mapCenter: null,
+    showSearch: !1,
+    showFilter: !1,
+    catalogIdsSelected: [],
+    landmarks: [],
+    needModifyMarkerId: 0,
+    showDetail: !1,
+    detailPopUpHeight: "181px",
+    makerId: "",
+    showViewVideo: !1,
+    downLoad: !1,
+    selectMarker: null,
+    makerNameSwitch: !0,
+    firstShowDownLoadApp: !1,
+    isEditMapArea: !1,
+    isPreviewEditMapArea: !1,
+    isMapAreaEditMode: !1,
+    isEditMapMarker: !1,
+    isEditMapLabel: !1,
+    editPolygonCoordinateGroup: new Array,
+    editPolygonCoordinateGroupNeedAdd: !0,
+    editPolygonCoordinate: new Array,
+    editMapPolygon: null,
+    mapPolygons: [],
+    pcSearchShow: !1,
+    pcAddMarker: !1,
+    pcAddMarkerData: null,
+    currentMarker: null,
+    mapboxPopup: null,
+    showCollectList: !1,
+    screenshotStatistics: "",
+    wuKongDownLoadLock: "",
+    pcStrategyColumnIsRetract: !1,
+    pcPopupAdLock: "",
+    isBMap: window.location.href.indexOf("wkmap.gamersky.com") != -1,
+    pcCommentShow: !1,
+    pcCurrentClubPostId: 0,
+    pcStrategyColumnVaild: !1,
+    qrCodeShortUrl: "https://app.gamersky.com/toApp/index.html",
+    pcCommentLandmarkId: 0,
+    currentMapAreaLabel: null,
+    viewAreaPointsSwitch: !1,
+    markerTypeState: null,
+    awaitIdleMarkerId: null
+  }),
+  getters: {
+    isCatalogIdsSelected(d) {
+      return v => !(d.catalogIdsSelected.findIndex(I => I == v) < 0)
+    },
+    getShowLandmarkNameToMarker(d) {
+      return v => {
+        const _ = d.map.landmarkCatalogGroups;
+        for (let I = 0; I < _.length; I++) {
+          const D = _[I].landmarkCatalogs;
+          for (let k = 0; k < D.length; k++) {
+            const q = D[k];
+            if (q.id == v.landmarkCatalogId && q.showLandmarkName)
+              return !0
+          }
+        }
+        return !1
+      }
+    },
+    isPointInPolygon: () => (d, v) => {
+      if (!d || !v)
+        return !1;
+      const _ = point(d)
+        , I = polygon(v);
+      return booleanPointInPolygon(_, I)
+    }
+    ,
+    findAreaContainingPoint: () => (d, v, _) => {
+      var I;
+      if (v)
+        for (const l of v) {
+          if ((((I = l.areaPointList) == null ? void 0 : I.length) ?? 0) === 0)
+            continue;
+          const D = l.areaPointList
+            , k = [[...D[0], D[0][0]]];
+          if (_(d, k))
+            return l
+        }
+      return null
+    }
+    ,
+    countLandmarksInArea: () => (d, v, _, I) => {
+      let l = 0
+        , D = 0;
+      for (const k of d)
+        k.landmarkCatalogId === v && I([k.x, k.y], _) && (l++,
+          k.isUserLabeledYiWanCheng && D++);
+      return {
+        totalMarkers: l,
+        userLabeledMarkers: D
+      }
+    }
+    ,
+    findLandmarkCatalog: () => (d, v) => {
+      for (const _ of v) {
+        const I = _.landmarkCatalogs.find(l => l.id === d);
+        if (I)
+          return I
+      }
+    }
+    ,
+    getTotalIsUserLabeled: d => (v, _ = !1) => {
+      var I;
+      if (console.log(v),
+        _) {
+        const l = (I = d.map.gameMapAreas) == null ? void 0 : I.filter(q => {
+          var G;
+          return (((G = q.areaPointList) == null ? void 0 : G.length) ?? 0) > 0
+        }
+        )
+          , D = d.findAreaContainingPoint([v.x, v.y], l, d.isPointInPolygon);
+        if (!D)
+          return {
+            totalMarkers: 0,
+            userLabeledMarkers: 0
+          };
+        const k = [[...D.areaPointList[0], D.areaPointList[0][0]]];
+        return d.countLandmarksInArea(d.landmarks, v.landmarkCatalogId, k, d.isPointInPolygon)
+      } else {
+        const l = d.findLandmarkCatalog(v.landmarkCatalogId, d.map.landmarkCatalogGroups)
+          , D = (l == null ? void 0 : l.landmarksCount) || 0
+          , k = d.landmarks.filter(q => q.landmarkCatalogId === v.landmarkCatalogId && q.isUserLabeledYiWanCheng).length;
+        return {
+          totalMarkers: D,
+          userLabeledMarkers: k
+        }
+      }
+    }
+  },
+  actions: {
+    updatedMapId(d) {
+      this.mapid = d
+    },
+    updatedMap(d) {
+      this.map = d
+    },
+    switchAddMarkerForm() {
+      this.isShowAddMarkerForm = !this.isShowAddMarkerForm
+    },
+    switchisAddMarker(d = !1) {
+      this.isAddMarker = d
+    },
+    switchModifyLatlng() {
+      this.modifyLatlng = !this.modifyLatlng
+    },
+    updatedMapCenter(d) {
+      this.mapCenter = d
+    },
+    switchShowSearch() {
+      this.showSearch = !this.showSearch
+    },
+    switchShowFilter() {
+      this.showFilter = !this.showFilter
+    },
+    switchShowDetail(d) {
+      typeof d == "boolean" ? this.showDetail = d : this.showDetail = !this.showDetail,
+        this.showDetail ? this.screenshotStatistics = "点位信息" : this.screenshotStatistics = ""
+    },
+    setDetailPopupHeight(d) {
+      this.detailPopUpHeight = d,
+        d == "513px" && (this.mapid == 20 || this.mapid == 19 || this.mapid == 18) && bussiness.Record("B13327_王国之泪地图_访问二段弹窗用户数", "")
+    },
+    setMakerId(d) {
+      this.makerId = d
+    },
+    changeCatalogIdsSelected(d, v = []) {
+      const _ = this.catalogIdsSelected.findIndex(I => I == d);
+      v && v.length > 0 && _ < 0 && (console.log(v),
+        v.forEach(I => {
+          const l = this.catalogIdsSelected.findIndex(D => D == I);
+          l != -1 && this.catalogIdsSelected.splice(l, 1)
+        }
+        )),
+        _ < 0 ? this.catalogIdsSelected.push(d) : this.catalogIdsSelected.splice(_, 1)
+    },
+    resetCatalogIdsSelected() {
+      this.catalogIdsSelected = []
+    },
+    updatedLandmarks(d) {
+      this.landmarks = d
+    },
+    updateNeedModifyMarkerData(d) {
+      this.needModifyMarkerId = d
+    },
+    changeShowVideo() {
+      this.showViewVideo = !this.showViewVideo
+    },
+    changeDownLoad(d = !0) {
+      this.downLoad = d
+    },
+    setSelectMarker(d) {
+      this.selectMarker = d
+    },
+    changeMakerNameSwitch(d) {
+      this.makerNameSwitch = d
+    },
+    updateMarkerIsPositionChanged(d, v) {
+      this.landmarks.forEach(_ => {
+        _.id == d && (_.isUserLabeledYiWanCheng = v)
+      }
+      )
+    },
+    setFirstShowDownLoadApp() {
+      this.firstShowDownLoadApp = !0
+    },
+    initEditMapAreaMrker() {
+      this.editPolygonCoordinateGroup = new Array,
+        this.editPolygonCoordinate = new Array,
+        this.editPolygonCoordinateGroupNeedAdd = !0,
+        this.editMapPolygon = null
+    },
+    openEditMapArea() {
+      this.isMapAreaEditMode = !0
+    },
+    closeEditMapArea() {
+      this.isMapAreaEditMode = !1
+    },
+    updateisEditMapArea(d = !1) {
+      this.isEditMapArea = d
+    },
+    updateIsPreviewEditMapArea(d = !1) {
+      this.isPreviewEditMapArea = d
+    },
+    updateIsEditMapMarker(d = !1) {
+      this.isEditMapMarker = d
+    },
+    updateIsEditMapLabel(d = !1) {
+      this.isEditMapLabel = d
+    },
+    updateMapAreaEditMode(d = !1) {
+      this.isMapAreaEditMode = d
+    },
+    updateEditPolygonCoordinateGroupNeedAdd(d = !0) {
+      this.editPolygonCoordinateGroupNeedAdd = d
+    },
+    updateEditPolygonCoordinateGroup(d = !1) {
+      d ? this.editPolygonCoordinateGroupNeedAdd ? this.editPolygonCoordinateGroup.push(this.editPolygonCoordinate) : this.editPolygonCoordinateGroup[this.editPolygonCoordinateGroup.length - 1] = this.editPolygonCoordinate : this.editPolygonCoordinateGroup = new Array
+    },
+    updateEditPolygonCoordinate(d = new Array) {
+      d.length > 1 ? this.editPolygonCoordinate.push(d) : this.editPolygonCoordinate = new Array
+    },
+    updateEditMapPolygon(d = null) {
+      this.editMapPolygon = d
+    },
+    addMapPolygons(d) {
+      this.mapPolygons.push(d)
+    },
+    clearMapPolygons() {
+      this.mapPolygons = []
+    },
+    updatePcSearchShow(d) {
+      this.pcSearchShow = d
+    },
+    updatePcAddMarker(d) {
+      this.pcAddMarker = d
+    },
+    updatePcAddMarkerData(d) {
+      this.pcAddMarkerData = d
+    },
+    updateCurrentMarker(d) {
+      this.currentMarker = d
+    },
+    updateMapboxPopup(d) {
+      this.mapboxPopup = d
+    },
+    toggleShowCollectList(d) {
+      this.showCollectList = d,
+        this.showCollectList ? this.screenshotStatistics = "收集清单" : this.screenshotStatistics = ""
+    },
+    updateScreenshotStatistics(d) {
+      this.screenshotStatistics = d
+    },
+    updateWuKongDownLoadLock(d) {
+      this.wuKongDownLoadLock = d
+    },
+    updatePcStrategyColumnIsRetract(d) {
+      this.pcStrategyColumnIsRetract = d
+    },
+    updatePcPopupAdLock(d) {
+      this.pcPopupAdLock = d
+    },
+    updatePcCommentShow(d) {
+      this.pcCommentShow = d
+    },
+    updatePcCurrentClubPostId(d) {
+      this.pcCurrentClubPostId = d
+    },
+    updatePcCommentLandmarkId(d) {
+      this.pcCommentLandmarkId = d
+    },
+    updatePcStrategyColumnVaild(d) {
+      this.pcStrategyColumnVaild = d
+    },
+    updateShortUrl(d) {
+      this.qrCodeShortUrl = d
+    },
+    getMapAreaLabel() {
+      const d = this.map.gameMapAreas;
+      return d ? d == null ? void 0 : d.filter(v => v.areaPointList && v.areaPointList.length > 0 && v.beArea) : []
+    },
+    updateCurrentMapAreaLabel(d) {
+      this.currentMapAreaLabel = d
+    },
+    changeViewAreaPointsSwitch(d) {
+      this.viewAreaPointsSwitch = d
+    },
+    updateMarkerTypeState(d) {
+      this.markerTypeState = d
+    },
+    updateAwaitIdleMarkerId(d) {
+      this.awaitIdleMarkerId = d
+    }
+  }
+});
 const mittBus = mitt();
 
 const _hoisted_1 = ["name"]
