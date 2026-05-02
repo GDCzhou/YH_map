@@ -13,9 +13,13 @@ export default defineConfig({
   server: {
     proxy: {
       '/api/comment': {
-        target: 'https://router.gamersky.com/@/gsComment/comment',
+        target: 'https://router.gamersky.com',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/comment/, ''),
+        rewrite: (path) => path.replace(/^\/api\/comment/, '/@/gsComment/comment'),
+        headers: {
+          'origin': 'https://www.gamersky.com',
+          'referer': 'https://www.gamersky.com/',
+        }
       }
     }
   }
