@@ -1,7 +1,7 @@
 import mapboxgl from "mapbox-gl";
 import type { GeoJSONSource } from 'mapbox-gl';
-import type { Landmark } from '@/api/landmarks';
-import { getLocalIconPath } from '@/api/landmarks';
+import type { Landmark, LandmarkDetailResponse } from '@/api/landmarks';
+import { getLocalIconPath, fetchLandmarkDetail } from '@/api/landmarks';
 
 interface LandmarkProperties {
   id: number;
@@ -232,6 +232,103 @@ class MapInstance {
         "text-halo-width": 1
       }
     })
+
+    // 添加点击事件处理
+    this.map.on('click', 'markers', async (e) => {
+      if (!e.features || e.features.length === 0) return
+      const feature = e.features[0]
+      const landmarkId = feature.properties?.id
+      if (!landmarkId) return
+
+      try {
+        const detail = await fetchLandmarkDetail(landmarkId)
+        this.showLandmarkPopup(e.lngLat, detail)
+      } catch (error) {
+        console.error('Failed to fetch landmark detail:', error)
+      }
+    })
+
+    // 改变鼠标样式
+    this.map.on('mouseenter', 'markers', () => {
+      if (this.map) this.map.getCanvas().style.cursor = 'pointer'
+    })
+    this.map.on('mouseleave', 'markers', () => {
+      if (this.map) this.map.getCanvas().style.cursor = ''
+    })
+  }
+
+  showLandmarkPopup(lngLat: { lng: number; lat: number }, detail: LandmarkDetailResponse) {
+    if (!this.map) return
+
+    const popupContent = `
+      <div style="
+        padding: 12px;
+        min-width: 200px;
+        max-width: 320px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      ">
+        <h3 style="
+          margin: 0 0 8px 0;
+          font-size: 16px;
+          font-weight: bold;
+          color: #c084fc;
+        ">${detail.name}</h3>
+        <div style="
+          font-size: 12px;
+          color: #9ca3af;
+          margin-bottom: 8px;
+          padding-bottom: 8px;
+          border-bottom: 1px solid rgba(255,255,255,0.1);
+        ">
+          <span>${detail.landmarkCatalogName}</span>
+          ${detail.regionName ? `<span> · ${detail.regionName}</span>` : ''}
+        </div>
+        ${detail.description ? `
+        <div style="
+          font-size: 13px;
+          color: #e5e7eb;
+          line-height: 1.5;
+          margin-bottom: 8px;
+        ">
+          ${detail.description}
+        </div>
+        ` : ''}
+        ${detail.finishCondition ? `
+        <div style="
+          font-size: 12px;
+          color: #9ca3af;
+          margin-bottom: 8px;
+        ">
+          <strong>完成条件:</strong> ${detail.finishCondition}
+        </div>
+        ` : ''}
+        ${detail.reward ? `
+        <div style="
+          font-size: 12px;
+          color: #9ca3af;
+          margin-bottom: 8px;
+        ">
+          <strong>奖励:</strong> ${detail.reward}
+        </div>
+        ` : ''}
+        ${detail.relatedQuests && detail.relatedQuests.length > 0 ? `
+        <div style="
+          font-size: 12px;
+          color: #9ca3af;
+        ">
+          <strong>相关任务:</strong>
+          <ul style="margin: 4px 0 0 0; padding-left: 16px;">
+            ${detail.relatedQuests.map(q => `<li>${q.name}</li>`).join('')}
+          </ul>
+        </div>
+        ` : ''}
+      </div>
+    `
+
+    new mapboxgl.Popup({ closeButton: true, maxWidth: '320px' })
+      .setLngLat(lngLat)
+      .setHTML(popupContent)
+      .addTo(this.map)
   }
 
   addMarkers() {

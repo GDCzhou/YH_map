@@ -73,3 +73,39 @@ export const CATEGORY_ICONS: { [key: string]: string } = {
 export function getLocalIconPath(landmarkCatalogName: string): string {
   return CATEGORY_ICONS[landmarkCatalogName] || '/icons/杂项.png'
 }
+
+// 获取地标详情的API响应类型
+export interface LandmarkDetailResponse {
+  id: number
+  name: string
+  landmarkCatalogId: number
+  landmarkCatalogName: string
+  fullName: string
+  regionName: string
+  regionType: number
+  x: number
+  y: number
+  z: number
+  description: string
+  reward: string
+  isDone: boolean
+  isUserLabeledYiWanCheng: boolean
+  finishCondition: string
+  relatedQuests: Array<{ id: number; name: string; isDone: boolean }>
+}
+
+// 获取地标详情
+export async function fetchLandmarkDetail(landmarkId: number): Promise<LandmarkDetailResponse> {
+  const response = await fetch('https://mapapi.gamersky.com/landmark/getLandmark', {
+    method: 'POST',
+    headers: {
+      'Accept': 'application/json, text/plain, */*',
+      'Content-Type': 'application/json',
+      'Origin': 'https://www.gamersky.com',
+      'Referer': 'https://www.gamersky.com/',
+    },
+    body: JSON.stringify({ landmarkId: String(landmarkId), userId: 0 }),
+    credentials: 'include',
+  })
+  return response.json()
+}
