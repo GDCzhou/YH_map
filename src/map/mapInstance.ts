@@ -281,7 +281,7 @@ class MapInstance {
           border-bottom: 1px solid rgba(255,255,255,0.1);
         ">
           <span>${detail.landmarkCatalogName}</span>
-          ${detail.regionName ? `<span> · ${detail.regionName}</span>` : ''}
+          ${detail.gameMapRegionName ? `<span> · ${detail.gameMapRegionName}</span>` : ''}
         </div>
         ${detail.description ? `
         <div style="

@@ -74,14 +74,15 @@ export function getLocalIconPath(landmarkCatalogName: string): string {
   return CATEGORY_ICONS[landmarkCatalogName] || '/icons/杂项.png'
 }
 
-// 获取地标详情的API响应类型
+// 获取地标详情的API响应类型 - 基于实际API返回
 export interface LandmarkDetailResponse {
   id: number
   name: string
   landmarkCatalogId: number
   landmarkCatalogName: string
+  landmarkCatalogGroupName: string
   fullName: string
-  regionName: string
+  gameMapRegionName: string
   regionType: number
   x: number
   y: number
@@ -92,6 +93,12 @@ export interface LandmarkDetailResponse {
   isUserLabeledYiWanCheng: boolean
   finishCondition: string
   relatedQuests: Array<{ id: number; name: string; isDone: boolean }>
+}
+
+// API返回的原始响应类型
+interface LandmarkApiResponse {
+  error: unknown
+  landmark: LandmarkDetailResponse
 }
 
 // 获取地标详情
@@ -107,5 +114,6 @@ export async function fetchLandmarkDetail(landmarkId: number): Promise<LandmarkD
     body: JSON.stringify({ landmarkId: String(landmarkId), userId: 0 }),
     credentials: 'include',
   })
-  return response.json()
+  const data: LandmarkApiResponse = await response.json()
+  return data.landmark
 }
