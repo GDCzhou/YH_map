@@ -1,9 +1,11 @@
-import { LeafletMap } from './components/LeafletMap'
+import Map from '@/components/Map'
+import { LandmarkMenu } from './components/LandmarkMenu'
 
 function App() {
   return (
     <div className="h-screen w-screen">
-      <LeafletMap />
+      <Map />
+      <LandmarkMenu />
     </div>
   )
 }

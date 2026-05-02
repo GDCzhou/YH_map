@@ -1,78 +1,29 @@
-import { useEffect, useState, useRef } from 'react'
-import L from 'leaflet'
+import { useState } from "react"
 import {
-  getLandmarkList,
-  getGroupedCategories,
-  getAllCategories,
   getCategoryCount,
+  getAllCategories,
+  getGroupedCategories,
   CATEGORY_ICONS,
-} from '../api/landmarks'
+} from '@/api/landmarks'
 
-interface LandmarkMenuProps {
-  map: L.Map | null
-}
 
 const MENU_WIDTH = 280
 const MENU_LEFT = 10
 const TOGGLE_SIZE = 28
 
-export function LandmarkMenu({ map }: LandmarkMenuProps) {
-  const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set())
-  const [groupedCategories, setGroupedCategories] = useState<{ groupName: string; categories: string[] }[]>([])
-  const [allCategories, setAllCategories] = useState<string[]>([])
+export function LandmarkMenu() {
   const [isVisible, setIsVisible] = useState(true)
-  // 存储每个分类的标记引用
-  const markersRef = useRef<{ [category: string]: L.Marker[] }>({})
-
-  useEffect(() => {
-    setGroupedCategories(getGroupedCategories())
-    setAllCategories(getAllCategories())
-  }, [])
-
-  // 添加分类的所有标记
-  const addMarkersForCategory = (category: string) => {
-    if (!map) return
-
-    const landmarks = getLandmarkList([category])
-    const markers: L.Marker[] = []
-
-    landmarks.forEach(landmark => {
-      const mapX = (landmark.x + 1) * 4096
-      const mapY = (1 - landmark.y) * 4096
-
-      const marker = L.marker([mapY, mapX], {
-        icon: L.icon({
-          iconUrl: landmark.iconUrl || 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-          iconSize: [24, 24],
-          iconAnchor: [12, 24],
-        })
-      }).addTo(map)
-
-      marker.bindPopup(`<div style="font-size:12px;color:#333;">${landmark.name}</div>`)
-      markers.push(marker)
-    })
-
-    markersRef.current[category] = markers
-  }
-
-  // 移除分类的所有标记
-  const removeMarkersForCategory = (category: string) => {
-    const markers = markersRef.current[category]
-    if (markers) {
-      markers.forEach(marker => marker.remove())
-      delete markersRef.current[category]
-    }
-  }
+  const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set())
+  const [groupedCategories] = useState(() => getGroupedCategories())
+  const [allCategories] = useState(() => getAllCategories())
 
   const toggleCategory = (category: string) => {
     const newSelected = new Set(selectedCategories)
 
     if (newSelected.has(category)) {
       newSelected.delete(category)
-      removeMarkersForCategory(category)
     } else {
       newSelected.add(category)
-      addMarkersForCategory(category)
     }
 
     setSelectedCategories(newSelected)
@@ -82,12 +33,8 @@ export function LandmarkMenu({ map }: LandmarkMenuProps) {
     const newSelected = new Set(selectedCategories)
     categories.forEach(c => {
       if (selected) {
-        if (!newSelected.has(c)) {
-          addMarkersForCategory(c)
-        }
         newSelected.add(c)
       } else {
-        removeMarkersForCategory(c)
         newSelected.delete(c)
       }
     })

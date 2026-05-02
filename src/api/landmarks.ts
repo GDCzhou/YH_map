@@ -1,4 +1,4 @@
-import landmarkData from '../data/getLandmarkList.json'
+import landmarkData from '@/data/getLandmarkList.json'
 
 export interface Landmark {
   id: number
