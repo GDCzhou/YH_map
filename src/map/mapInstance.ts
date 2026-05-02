@@ -129,23 +129,69 @@ class MapInstance {
 
   mapLoaded() {
     this.isMapLoaded = true
-    // 监听缺失图片事件，自动加载
+
+    // 预加载所有分类图标
+    this.preloadAllIcons()
+
+    // 监听缺失图片事件
     this.map.on('styleimagemissing', (e) => {
-      const id = e.id
-      this.loadMarkerIcon(id)
+      // 如果是本地图标路径，尝试加载
+      if (e.id.startsWith('/icons/')) {
+        this.loadMarkerIcon(e.id)
+      }
+    })
+  }
+
+  preloadAllIcons() {
+    if (!this.map) return
+
+    const iconPaths = [
+      '/icons/电话亭.png',
+      '/icons/维特海默塔.png',
+      '/icons/打卡点.png',
+      '/icons/谕石.png',
+      '/icons/21的赠礼.png',
+      '/icons/避役的包裹.png',
+      '/icons/异象委托.png',
+      '/icons/支线任务.png',
+      '/icons/杂项.png',
+    ]
+
+    // 依次加载所有图标
+    let loadedCount = 0
+    iconPaths.forEach(path => {
+      const img = new Image()
+      img.onload = () => {
+        if (!this.map?.hasImage(path)) {
+          this.map.addImage(path, img)
+        }
+        loadedCount++
+        if (loadedCount === iconPaths.length) {
+          // 所有图标加载完成后，添加标记
+          if (this.landmarks.length > 0) {
+            this.addMarkerSource()
+            this.addMarkers()
+          }
+        }
+      }
+      img.onerror = () => {
+        console.warn(`Failed to load icon: ${path}`)
+        loadedCount++
+      }
+      img.src = path
     })
   }
 
   loadMarkerIcon(id: string) {
     if (!this.map || this.map.hasImage(id)) return
 
-    // 加载本地图标（id 就是图标路径，如 /icons/电话亭.png）
-    this.map.loadImage(id, (error, image) => {
-      if (error || !image) return
+    const img = new Image()
+    img.onload = () => {
       if (!this.map?.hasImage(id)) {
-        this.map.addImage(id, image)
+        this.map.addImage(id, img)
       }
-    })
+    }
+    img.src = id
   }
 
   addMarkerSource() {
@@ -202,6 +248,10 @@ class MapInstance {
 
   setLandmarks(landmarks: Landmark[]) {
     this.landmarks = landmarks;
+  }
+
+  isMapReady(): boolean {
+    return this.isMapLoaded && this.map !== undefined;
   }
 
   getMarkerGeoJsonWithLandmarks(landmarks: Landmark[]): LandmarkGeoJson {

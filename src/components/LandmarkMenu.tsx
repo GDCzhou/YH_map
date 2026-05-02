@@ -21,6 +21,7 @@ export function LandmarkMenu() {
 
   // 更新地图标记
   useEffect(() => {
+    if (!mapInstance.isMapReady()) return
     const selected = Array.from(selectedCategories)
     const landmarks = getLandmarkList(selected)
     mapInstance.setLandmarks(landmarks)
