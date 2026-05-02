@@ -358,15 +358,20 @@ class MapInstance {
       </div>
     `
 
-    const popup = new mapboxgl.Popup({ closeButton: true, maxWidth: '360px' })
+    new mapboxgl.Popup({ closeButton: true, maxWidth: '360px' })
       .setLngLat(lngLat)
       .setHTML(popupContent)
       .addTo(this.map)
 
-    popup.on('open', () => {
+    // 等待 DOM 渲染完成后绑定事件
+    const bindEvents = () => {
       const btn = document.getElementById('show-comments-btn')
       const commentsSection = document.getElementById('comments-section')
-      if (!btn || !commentsSection) return
+      if (!btn || !commentsSection) {
+        // DOM 还没准备好，稍后重试
+        setTimeout(bindEvents, 100)
+        return
+      }
 
       btn.addEventListener('click', async () => {
         if (commentsSection.style.display === 'none') {
@@ -379,7 +384,8 @@ class MapInstance {
           commentsSection.style.display = 'none'
         }
       })
-    })
+    }
+    setTimeout(bindEvents, 100)
   }
 
   async loadComments(landmarkId: number, container: HTMLElement, btn: HTMLElement) {
