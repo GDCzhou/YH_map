@@ -153,8 +153,6 @@ export async function fetchLandmarkComments(landmarkId: number, pageIndex = 0, p
     headers: {
       'Accept': 'application/json, text/javascript, */*; q=0.01',
       'Content-Type': 'application/json',
-      'Origin': 'https://www.gamersky.com',
-      'Referer': 'https://www.gamersky.com/',
     },
     body: JSON.stringify({
       pageIndex,
@@ -168,7 +166,6 @@ export async function fetchLandmarkComments(landmarkId: number, pageIndex = 0, p
       turn: 0,
       exposeTimes: 0,
     }),
-    credentials: 'include',
   })
   return response.json()
 }
