@@ -35,7 +35,6 @@ interface LandmarkGeoJson {
 
 
 const TILESIZE = 256;
-const ICONSIZE = 24;
 const ZOOMCONFIG = {
   minZoom: 8,
   maxZoom: 13,
@@ -47,9 +46,6 @@ type EventCallback<T = unknown> = (data: T) => void;
 
 class EventBus {
   private events: Map<string, EventCallback[]> = new Map();
-
-  constructor() {
-  }
 
   on<T = unknown>(event: string, callback: EventCallback<T>) {
     if (!this.events.has(event)) {
@@ -65,7 +61,6 @@ class EventBus {
     }
   }
 
-
   emit<T = unknown>(event: string, data: T) {
     const callbacks = this.events.get(event);
     if (callbacks) {
@@ -74,15 +69,16 @@ class EventBus {
   }
 }
 
+const eventBus = new EventBus()
+
+export { eventBus }
 
 class MapInstance {
-  private map: mapboxgl.Map | void = void 0;
-  private eventBus: EventBus;
+  private map: mapboxgl.Map | null = null;
   private landmarks: Landmark[] = [];
   private isMapLoaded = false;
 
   constructor() {
-    this.eventBus = new EventBus();
   }
 
   initMap() {
@@ -128,13 +124,14 @@ class MapInstance {
   }
 
   mapLoaded() {
+    if (!this.map) return
     this.isMapLoaded = true
 
     // 预加载所有分类图标
     this.preloadAllIcons()
 
     // 监听缺失图片事件
-    this.map.on('styleimagemissing', (e) => {
+    this.map.on('styleimagemissing', (e: { id: string }) => {
       // 如果是本地图标路径，尝试加载
       if (e.id.startsWith('/icons/')) {
         this.loadMarkerIcon(e.id)
@@ -144,6 +141,7 @@ class MapInstance {
 
   preloadAllIcons() {
     if (!this.map) return
+    const map = this.map
 
     const iconPaths = [
       '/icons/电话亭.png',
@@ -162,8 +160,8 @@ class MapInstance {
     iconPaths.forEach(path => {
       const img = new Image()
       img.onload = () => {
-        if (!this.map?.hasImage(path)) {
-          this.map.addImage(path, img)
+        if (!map.hasImage(path)) {
+          map.addImage(path, img)
         }
         loadedCount++
         if (loadedCount === iconPaths.length) {
@@ -184,11 +182,12 @@ class MapInstance {
 
   loadMarkerIcon(id: string) {
     if (!this.map || this.map.hasImage(id)) return
+    const map = this.map
 
     const img = new Image()
     img.onload = () => {
-      if (!this.map?.hasImage(id)) {
-        this.map.addImage(id, img)
+      if (!map.hasImage(id)) {
+        map.addImage(id, img)
       }
     }
     img.src = id
