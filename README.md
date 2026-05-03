@@ -1,15 +1,6 @@
-# YH Map - 游戏互动地图查看器
+# YH Map - 游戏地图查看器
 
-基于 Leaflet 的游戏地图瓦片查看器，支持拖拽、缩放、Canvas 高性能渲染。
-
-## 功能特性
-
-- 4x4 瓦片地图拼接显示
-- 拖拽平移地图
-- 鼠标滚轮缩放（支持多级缩放）
-- Canvas 高性能渲染
-- 响应式布局
-- 游戏坐标系支持（原点左上角）
+《无限暖暖》游戏地图查看工具，基于 Mapbox GL JS 构建，支持地标导航、评论查看等功能。
 
 ## 技术栈
 
@@ -18,113 +9,104 @@
 | React | 19.x | UI 框架 |
 | TypeScript | 6.x | 类型安全 |
 | TailwindCSS | 4.x | 样式框架 |
-| Leaflet | 1.9.x | 地图引擎 |
-| Bun | 1.x | 包管理器 |
+| Mapbox GL JS | - | 地图引擎 |
 | Vite | 8.x | 构建工具 |
+
+## 快速开始
+
+```bash
+# 安装依赖
+npm install
+
+# 开发服务器
+npm run dev
+
+# 构建生产版本
+npm run build
+
+# 代码检查
+npm run lint
+
+# 预览生产版本
+npm run preview
+```
 
 ## 项目结构
 
 ```
-YH_map/
-├── public/
-│   └── tiles/                    # 地图瓦片资源
-│       ├── 508_508.webp
-│       ├── 508_509.webp
-│       └── ...
-├── src/
-│   ├── components/
-│   │   └── LeafletMap.tsx        # 地图组件
-│   ├── App.tsx                   # 应用入口
-│   ├── main.tsx                  # React 入口
-│   └── index.css                 # 全局样式
-├── package.json
-├── vite.config.ts
-└── README.md
+src/
+├── main.tsx              # React 入口
+├── App.tsx               # 根组件
+├── index.css             # Tailwind + Mapbox 样式
+├── api/
+│   └── landmarks.ts      # 地标 API 接口
+├── components/
+│   ├── LandmarkPopup.tsx  # 地标详情弹窗
+│   ├── LandmarkMenu.tsx   # 左侧分类菜单
+│   ├── CommentModal.tsx   # 评论弹窗
+│   └── Map.tsx            # 地图容器
+├── map/
+│   └── mapInstance.tsx    # Mapbox 实例管理
+└── data/
+    └── getLandmarkList.json  # 地标静态数据
 ```
 
-## 快速开始
+## 功能特性
 
-### 安装依赖
+- **地标导航** - 左侧菜单按分类筛选地标标记
+- **地标详情** - 点击标记查看详情、描述、图片、视频
+- **评论查看** - 实时加载游戏地标评论
+- **分类管理** - 全选/清空、分组显示、地标数量统计
 
-```bash
-bun install
+## 地标分类
+
+| 分组 | 分类 |
+|------|------|
+| 地点 | 电话亭、维特海默塔、打卡点 |
+| 收集品 | 谕石、21的赠礼、避役的包裹 |
+| 任务 | 异象委托、支线任务 |
+| 其他 | 官方留言、留言提醒、杂项 |
+
+## 地图配置
+
+- 坐标系：笛卡尔坐标系 (L.CRS.Simple)
+- 瓦片路径：`/tiles/{x}_{y}.webp`
+- 缩放范围：8-13 级
+- 中心点：`[-0.7, 0.7]`
+
+## API 代理
+
+开发环境通过 Vite 代理解决跨域：
+
+| 路径 | 目标 | 用途 |
+|------|------|------|
+| `/api/comment` | gamersky.com | 评论 API |
+| `/img-proxy` | gamersky.com | 游戏图片 |
+| `/bilibili-api` | bilibili.com | Bilibili API |
+| `/bilibili-img` | hdslb.com | Bilibili 图片 |
+
+## 数据流
+
+```
+getLandmarkList.json
+       ↓
+LandmarkMenu (分类选择)
+       ↓
+mapInstance.setLandmarks()
+       ↓
+GeoJSON Source → Symbol Layer
+       ↓
+点击标记 → fetchLandmarkDetail → LandmarkPopup
+       ↓
+评论按钮 → fetchLandmarkComments → CommentModal
 ```
 
-### 开发模式
+## 静态资源
 
-```bash
-bun dev
-```
+地图瓦片和图标需预先配置：
 
-访问 http://localhost:5173/
-
-### 构建生产版本
-
-```bash
-bun build
-```
-
-## 瓦片下载脚本
-
-项目包含 Python 瓦片下载脚本，可用于批量下载游戏地图瓦片。
-
-### 配置
-
-编辑 `public/tiles/download.py` 中的配置：
-
-```python
-BASE_URL = "https://image.gamersky.com/webimg13/db/game_map/yihuan/10"
-X_RANGE = [508, 509, 510, 511]
-Y_RANGE = [508, 509, 510, 511]
-```
-
-### 运行
-
-```bash
-cd public/tiles
-python3 download.py
-```
-
-## 地图配置说明
-
-编辑 `src/components/LeafletMap.tsx` 中的 `TILE_CONFIG`：
-
-```typescript
-const TILE_CONFIG = {
-  baseUrl: '/tiles',           # 瓦片资源路径
-  xRange: [508, 509, 510, 511], # X 轴瓦片范围
-  yRange: [508, 509, 510, 511], # Y 轴瓦片范围
-  tileSize: 256,               # 瓦片尺寸（像素）
-}
-```
-
-## Leaflet 配置
-
-### CRS.Simple 坐标系
-
-本项目使用 Leaflet 的 `CRS.Simple` 坐标系，并通过修改 transformation 将坐标原点设置在左上角，适配游戏地图布局：
-
-```typescript
-L.CRS.Simple.transformation = new L.Transformation(1, 0, 1, 0)
-```
-
-### Canvas 渲染
-
-使用 Canvas 渲染器提升性能：
-
-```typescript
-const canvasRenderer = L.canvas({ padding: 0 })
-const map = L.map(containerRef.current, {
-  // ...
-  renderer: canvasRenderer,
-})
-```
-
-## 瓦片命名规范
-
-瓦片文件命名格式：`{x坐标}_{y坐标}.webp`
-
-例如：`510_510.webp` 表示 x=510, y=510 的瓦片。
+- **瓦片目录**：`/public/tiles/` - 命名格式 `{x}_{y}.webp`
+- **图标目录**：`/public/icons/` - 分类图标 PNG 文件
 
 ## 浏览器支持
 
