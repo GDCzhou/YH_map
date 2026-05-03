@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { LandmarkDetailResponse, CommentListResponse } from '@/api/landmarks'
-import { getLocalIconPath } from '@/api/landmarks'
+import { getLocalIconPath, fetchLandmarkComments } from '@/api/landmarks'
+import { CommentModal } from './CommentModal'
 
 interface LandmarkPopupProps {
   detail: LandmarkDetailResponse
@@ -37,65 +38,6 @@ function ActionButton({
   )
 }
 
-// Mock comments data for testing
-const MOCK_COMMENTS: CommentListResponse = {
-  code: 0,
-  totalCommentCount: 3,
-  listElements: [
-    {
-      id: 1,
-      authorUserId: 1001,
-      authorName: '冒险者小明',
-      authorHeadImageUrl: 'https://img.res.qq.com/avatar/U%24h%3Amiddle_105.jpg?icr=1',
-      commentInfo: {
-        id: 1,
-        authorName: '冒险者小明',
-        authorHeadImageUrl: 'https://img.res.qq.com/avatar/U%24h%3Amiddle_105.jpg?icr=1',
-        contentInHtml: '这个地方找了很久，终于找到了！风景很美，强烈推荐大家来看看。',
-        publishTimeCaption: '3天前',
-        praisesCount: 42,
-        ipLocation: '广东',
-        deviceName: 'iPhone 15 Pro',
-        userItems: [],
-      },
-    },
-    {
-      id: 2,
-      authorUserId: 1002,
-      authorName: '收藏家老王',
-      authorHeadImageUrl: 'https://img.res.qq.com/avatar/avatar_middle_88.jpg?icr=1',
-      commentInfo: {
-        id: 2,
-        authorName: '收藏家老王',
-        authorHeadImageUrl: 'https://img.res.qq.com/avatar/avatar_middle_88.jpg?icr=1',
-        contentInHtml: '收集癖患者福音！这个物品非常稀有，建议早点来拿。',
-        publishTimeCaption: '1周前',
-        praisesCount: 28,
-        ipLocation: '北京',
-        deviceName: '小米13',
-        userItems: [],
-      },
-    },
-    {
-      id: 3,
-      authorUserId: 1003,
-      authorName: '新手玩家A',
-      authorHeadImageUrl: 'https://img.res.qq.com/avatar/avatar_middle_99.jpg?icr=1',
-      commentInfo: {
-        id: 3,
-        authorName: '新手玩家A',
-        authorHeadImageUrl: 'https://img.res.qq.com/avatar/avatar_middle_99.jpg?icr=1',
-        contentInHtml: '第一次来，不知道怎么走，有没有老哥带带？',
-        publishTimeCaption: '2周前',
-        praisesCount: 5,
-        ipLocation: '上海',
-        deviceName: '华为Mate60',
-        userItems: [],
-      },
-    },
-  ],
-}
-
 export function LandmarkPopup({ detail, landmarkId, onLocate }: LandmarkPopupProps) {
   const [showComments, setShowComments] = useState(false)
   const [comments, setComments] = useState<CommentListResponse | null>(null)
@@ -106,8 +48,7 @@ export function LandmarkPopup({ detail, landmarkId, onLocate }: LandmarkPopupPro
     setLoadingComments(true)
     setCommentsError(null)
     try {
-      // Use mock data for testing
-      const data = MOCK_COMMENTS
+      const data = await fetchLandmarkComments(landmarkId)
       setComments(data)
     } catch {
       setCommentsError('加载评论失败')
@@ -284,65 +225,15 @@ export function LandmarkPopup({ detail, landmarkId, onLocate }: LandmarkPopupPro
         <ActionButton icon="📤" label="分享" />
       </div>
 
-      {/* Comments panel */}
-      {showComments && (
-        <div className="max-h-[300px] overflow-auto border-t border-white/10">
-          {loadingComments && (
-            <div className="text-center text-gray-400 py-5">加载中...</div>
-          )}
-          {commentsError && (
-            <div className="text-center text-red-500 py-5">{commentsError}</div>
-          )}
-          {comments && comments.listElements.length === 0 && (
-            <div className="text-center text-gray-400 py-5">暂无评论</div>
-          )}
-          {comments && comments.listElements.length > 0 && (
-            <div>
-              {comments.listElements.map((comment) => (
-                <div
-                  key={comment.id}
-                  className="p-3 border-b border-white/5"
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <img
-                      src={comment.authorHeadImageUrl}
-                      alt=""
-                      className="w-7 h-7 rounded-full"
-                      onError={(e) => {
-                        e.currentTarget.src =
-                          "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle fill='%23666' cx='12' cy='12' r='12'/></svg>"
-                      }}
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-medium text-gray-200">
-                          {comment.authorName}
-                        </span>
-                        <span className="text-[10px] text-[#6b6375]">
-                          {comment.commentInfo.ipLocation}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-[#6b6375]">
-                        {comment.commentInfo.publishTimeCaption}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 text-[#6b6375] text-xs">
-                      <span>👍</span>
-                      <span>{comment.commentInfo.praisesCount}</span>
-                    </div>
-                  </div>
-                  <div
-                    className="text-[13px] text-gray-300 leading-relaxed"
-                    dangerouslySetInnerHTML={{
-                      __html: comment.commentInfo.contentInHtml,
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {/* Comment Modal */}
+      <CommentModal
+        isOpen={showComments}
+        onClose={() => setShowComments(false)}
+        comments={comments}
+        loading={loadingComments}
+        error={commentsError}
+        landmarkName={detail.name}
+      />
     </div>
   )
 }
