@@ -20,6 +20,18 @@ export default defineConfig({
           'origin': 'https://www.gamersky.com',
           'referer': 'https://www.gamersky.com/',
         }
+      },
+      '/img-proxy': {
+        target: 'https://img1b.gamersky.com',
+        changeOrigin: true,
+        rewrite: (path) => {
+          // /img-proxy/img1b.gamersky.com/users/... -> /users/...
+          const match = path.match(/^\/img-proxy\/[^/]+\/(.+)/)
+          return match ? `/${match[1]}` : path
+        },
+        headers: {
+          'referer': 'https://www.gamersky.com/',
+        }
       }
     }
   }

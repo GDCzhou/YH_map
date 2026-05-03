@@ -1,7 +1,10 @@
 import mapboxgl from "mapbox-gl";
 import type { GeoJSONSource } from 'mapbox-gl';
 import type { Landmark, LandmarkDetailResponse } from '@/api/landmarks';
-import { getLocalIconPath, fetchLandmarkDetail, fetchLandmarkComments } from '@/api/landmarks';
+import { getLocalIconPath, fetchLandmarkDetail } from '@/api/landmarks';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { LandmarkPopup } from '@/components/LandmarkPopup';
 
 interface LandmarkProperties {
   id: number;
@@ -77,6 +80,7 @@ class MapInstance {
   private map: mapboxgl.Map | null = null;
   private landmarks: Landmark[] = [];
   private isMapLoaded = false;
+  private popupRoots: Map<string, Root> = new Map();
 
   constructor() {
   }
@@ -260,166 +264,41 @@ class MapInstance {
   showLandmarkPopup(lngLat: { lng: number; lat: number }, detail: LandmarkDetailResponse, landmarkId: number) {
     if (!this.map) return
 
-    const popupContent = `
-      <div style="
-        padding: 12px;
-        min-width: 200px;
-        max-width: 360px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      ">
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-          <img src="${detail.landmarkCatalogIconUrl}" style="width: 24px; height: 24px; border-radius: 4px;" onerror="this.style.display='none'" />
-          <h3 style="
-            margin: 0;
-            font-size: 16px;
-            font-weight: bold;
-            color: #c084fc;
-          ">${detail.name}</h3>
-        </div>
-        <div style="
-          font-size: 12px;
-          color: #9ca3af;
-          margin-bottom: 8px;
-          padding-bottom: 8px;
-          border-bottom: 1px solid rgba(255,255,255,0.1);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        ">
-          <div>
-            <span>${detail.landmarkCatalogName}</span>
-            ${detail.gameMapRegionName ? `<span> · ${detail.gameMapRegionName}</span>` : ''}
-          </div>
-          <button id="show-comments-btn" style="
-            background: rgba(170, 59, 255, 0.2);
-            border: 1px solid rgba(170, 59, 255, 0.4);
-            color: #c084fc;
-            padding: 4px 8px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 11px;
-          ">评论 (0)</button>
-        </div>
-        <div id="comments-section" style="display: none; margin-top: 8px;">
-          <div style="text-align: center; color: #9ca3af; padding: 20px;">加载中...</div>
-        </div>
-        ${detail.defaultIntro ? `
-        <div style="
-          font-size: 13px;
-          color: #e5e7eb;
-          line-height: 1.5;
-          margin-bottom: 8px;
-          padding: 8px;
-          background: rgba(255,255,255,0.05);
-          border-radius: 4px;
-        ">
-          ${detail.defaultIntro}
-        </div>
-        ` : ''}
-        ${detail.description ? `
-        <div style="
-          font-size: 13px;
-          color: #e5e7eb;
-          line-height: 1.5;
-          margin-bottom: 8px;
-        ">
-          ${detail.description}
-        </div>
-        ` : ''}
-        ${detail.finishCondition ? `
-        <div style="
-          font-size: 12px;
-          color: #9ca3af;
-          margin-bottom: 8px;
-        ">
-          <strong>完成条件:</strong> ${detail.finishCondition}
-        </div>
-        ` : ''}
-        ${detail.reward ? `
-        <div style="
-          font-size: 12px;
-          color: #9ca3af;
-          margin-bottom: 8px;
-        ">
-          <strong>奖励:</strong> ${detail.reward}
-        </div>
-        ` : ''}
-        ${detail.relatedQuests && detail.relatedQuests.length > 0 ? `
-        <div style="
-          font-size: 12px;
-          color: #9ca3af;
-        ">
-          <strong>相关任务:</strong>
-          <ul style="margin: 4px 0 0 0; padding-left: 16px;">
-            ${detail.relatedQuests.map(q => `<li>${q.name}</li>`).join('')}
-          </ul>
-        </div>
-        ` : ''}
-      </div>
-    `
+    // Create a container element for React component
+    const container = document.createElement('div')
+    container.id = `landmark-popup-${landmarkId}`
 
-    new mapboxgl.Popup({ closeButton: true, maxWidth: '360px' })
+    // Append to DOM first so mapboxgl can use it
+    document.body.appendChild(container)
+
+    const popup = new mapboxgl.Popup({ closeButton: true, maxWidth: '360px' })
       .setLngLat(lngLat)
-      .setHTML(popupContent)
+      .setDOMContent(container)
       .addTo(this.map)
 
-    // 等待 DOM 渲染完成后绑定事件
-    const bindEvents = () => {
-      const btn = document.getElementById('show-comments-btn')
-      const commentsSection = document.getElementById('comments-section')
-      if (!btn || !commentsSection) {
-        // DOM 还没准备好，稍后重试
-        setTimeout(bindEvents, 100)
-        return
-      }
+    // Create a React root and render the component
+    const root = createRoot(container)
+    this.popupRoots.set(container.id, root)
 
-      btn.addEventListener('click', async () => {
-        if (commentsSection.style.display === 'none') {
-          commentsSection.style.display = 'block'
-          // 检查是否已加载
-          if (commentsSection.innerHTML.includes('加载中')) {
-            await this.loadComments(landmarkId, commentsSection, btn)
-          }
-        } else {
-          commentsSection.style.display = 'none'
-        }
-      })
-    }
-    setTimeout(bindEvents, 100)
+    root.render(
+      <LandmarkPopup
+        detail={detail}
+        landmarkId={landmarkId}
+      />
+    )
+
+    // Cleanup when popup is closed
+    popup.on('close', () => {
+      const root = this.popupRoots.get(container.id)
+      if (root) {
+        root.unmount()
+        this.popupRoots.delete(container.id)
+      }
+      container.remove()
+    })
   }
 
-  async loadComments(landmarkId: number, container: HTMLElement, btn: HTMLElement) {
-    try {
-      const data = await fetchLandmarkComments(landmarkId)
-      btn.textContent = `评论 (${data.totalCommentCount})`
-
-      if (data.totalCommentCount === 0 || data.listElements.length === 0) {
-        container.innerHTML = '<div style="text-align: center; color: #9ca3af; padding: 20px;">暂无评论</div>'
-        return
-      }
-
-      container.innerHTML = data.listElements.map(comment => `
-        <div style="
-          padding: 10px;
-          border-bottom: 1px solid rgba(255,255,255,0.05);
-        ">
-          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-            <img src="${comment.authorHeadImageUrl}" style="width: 24px; height: 24px; border-radius: 50%;" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><circle fill=%22%23666%22 cx=%2212%22 cy=%2212%22 r=%2212%22/></svg>'" />
-            <div>
-              <span style="color: #e5e7eb; font-size: 12px;">${comment.authorName}</span>
-              <span style="color: #6b6375; font-size: 10px; margin-left: 6px;">${comment.commentInfo.ipLocation}</span>
-            </div>
-          </div>
-          <div style="color: #d1d5db; font-size: 13px; line-height: 1.5;">${comment.commentInfo.contentInHtml}</div>
-          <div style="color: #6b6375; font-size: 11px; margin-top: 4px;">
-            ${comment.commentInfo.publishTimeCaption} · 👍 ${comment.commentInfo.praisesCount}
-          </div>
-        </div>
-      `).join('')
-    } catch {
-      container.innerHTML = '<div style="text-align: center; color: #ef4444; padding: 20px;">加载评论失败</div>'
-    }
-  }
+  // Remove the old loadComments method - it's now handled by the React component
 
   addMarkers() {
     if (!this.map || !this.isMapLoaded) return

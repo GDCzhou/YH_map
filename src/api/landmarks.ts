@@ -95,6 +95,12 @@ export interface LandmarkDetailResponse {
   isUserLabeledYiWanCheng: boolean
   finishCondition: string
   relatedQuests: Array<{ id: number; name: string; isDone: boolean }>
+  landmarkMetas?: Array<{
+    id: number
+    imageUrl: string
+    type: number
+    orderIndex: number
+  }>
 }
 
 // API返回的原始响应类型

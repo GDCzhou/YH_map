@@ -1,1 +1,47 @@
 @import "tailwindcss";
+
+/* Mapbox popup theme overrides */
+.mapboxgl-popup-content {
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 40px rgba(192, 132, 252, 0.1) !important;
+}
+
+.mapboxgl-popup-close-button {
+  color: #9ca3af !important;
+  font-size: 18px !important;
+  padding: 4px 8px !important;
+  background: rgba(0, 0, 0, 0.3) !important;
+  border-radius: 4px !important;
+  right: 4px !important;
+  top: 4px !important;
+}
+
+.mapboxgl-popup-close-button:hover {
+  color: #e5e7eb !important;
+  background: rgba(192, 132, 252, 0.2) !important;
+}
+
+.mapboxgl-popup-tip {
+  border-top-color: rgba(30, 20, 40, 0.98) !important;
+}
+
+/* Custom scrollbar for popup */
+.scrollbar-purple::-webkit-scrollbar {
+  height: 6px;
+}
+
+.scrollbar-purple::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+}
+
+.scrollbar-purple::-webkit-scrollbar-thumb {
+  background: rgba(192, 132, 252, 0.5);
+  border-radius: 3px;
+}
+
+.scrollbar-purple::-webkit-scrollbar-thumb:hover {
+  background: rgba(192, 132, 252, 0.7);
+}
