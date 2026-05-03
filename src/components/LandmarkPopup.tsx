@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { LandmarkDetailResponse, CommentListResponse } from '@/api/landmarks'
-import { getLocalIconPath, fetchLandmarkComments } from '@/api/landmarks'
+import { getLocalIconPath, fetchLandmarkComments, fetchBilibiliCover } from '@/api/landmarks'
 import { CommentModal } from './CommentModal'
 
 interface LandmarkPopupProps {
@@ -43,6 +43,14 @@ export function LandmarkPopup({ detail, landmarkId, onLocate }: LandmarkPopupPro
   const [comments, setComments] = useState<CommentListResponse | null>(null)
   const [loadingComments, setLoadingComments] = useState(false)
   const [commentsError, setCommentsError] = useState<string | null>(null)
+  const [videoCover, setVideoCover] = useState<string | null>(null)
+
+  // Fetch video cover when video URL exists but cover is not available
+  useEffect(() => {
+    if (detail.landmarkMetaVideoUrl && !detail.landmarkMetaVideoCoverImageUrl) {
+      fetchBilibiliCover(detail.landmarkMetaVideoUrl).then(setVideoCover)
+    }
+  }, [detail.landmarkMetaVideoUrl, detail.landmarkMetaVideoCoverImageUrl])
 
   const loadComments = useCallback(async () => {
     setLoadingComments(true)
@@ -63,6 +71,14 @@ export function LandmarkPopup({ detail, landmarkId, onLocate }: LandmarkPopupPro
       loadComments()
     }
   }, [showComments, comments, loadingComments, loadComments])
+
+  // 获取视频封面URL，通过代理解决403问题
+  const getVideoCoverUrl = () => {
+    const url = detail.landmarkMetaVideoCoverImageUrl || videoCover || ''
+    if (!url) return ''
+    // 统一替换 hdslb 域名为代理路径
+    return url.replace(/https?:\/\/i\d+\.hdslb\.com/, '/bilibili-img')
+  }
 
   function handleLocate() {
     if (onLocate) {
@@ -175,6 +191,31 @@ export function LandmarkPopup({ detail, landmarkId, onLocate }: LandmarkPopupPro
                 }}
               />
             ))}
+          </div>
+        )}
+
+        {/* Location video */}
+        {detail.landmarkMetaVideoUrl && detail.landmarkMetaVideoCoverImageUrl && (
+          <div className="mt-2 rounded overflow-hidden">
+            <a
+              href={detail.landmarkMetaVideoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block relative"
+            >
+              <img
+                src={getVideoCoverUrl()}
+                alt="视频封面"
+                className="w-full h-[120px] object-cover"
+              />
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="white">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                </div>
+              </div>
+            </a>
           </div>
         )}
 

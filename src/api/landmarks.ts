@@ -101,6 +101,28 @@ export interface LandmarkDetailResponse {
     type: number
     orderIndex: number
   }>
+  landmarkMetaVideoUrl?: string
+  landmarkMetaVideoCoverImageUrl?: string
+}
+
+// 从 Bilibili URL 提取 bvid
+function extractBvid(url: string): string | null {
+  const match = url.match(/bvid=([^&]+)/)
+  return match ? match[1] : null
+}
+
+// 获取 Bilibili 视频封面
+export async function fetchBilibiliCover(videoUrl: string): Promise<string | null> {
+  const bvid = extractBvid(videoUrl)
+  if (!bvid) return null
+
+  try {
+    const response = await fetch(`/bilibili-api/x/web-interface/view?bvid=${bvid}`)
+    const data = await response.json()
+    return data.data?.pic || null
+  } catch {
+    return null
+  }
 }
 
 // API返回的原始响应类型
